@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Harry Potter - 15 Büyü</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none}
+body{background:#050811;color:#e0f2fe;font-family:sans-serif;overflow:hidden;display:flex;height:100vh}
+#side{width:320px;background:#0a0f1c;border-right:2px solid #1e293b;height:100vh;overflow-y:auto;padding:15px;z-index:20}
+.card{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;margin-bottom:8px;cursor:pointer}
+.card:hover{border-color:#38bdf8}
+#area{flex:1;position:relative;height:100vh}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%}
+#ui{position:relative;z-index:10;pointer-events:none;padding:20px;display:flex;justify-content:space-between;align-items:center}
+.btns{pointer-events:auto;display:flex;gap:10px}
+button{background:#0284c7;color:#fff;border:none;padding:10px 18px;border-radius:10px;font-weight:bold;cursor:pointer}
+.off{background:#334155}
+.on-mic{background:#16a34a}
+#start,#over{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#0f172a;border:2px solid #38bdf8;padding:30px;border-radius:15px;text-align:center;z-index:30}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="side"><h3 style="color:#7dd3fc;margin-bottom:10px">15 Büyü Kitabı</h3><div id="list"></div></div>
+<div id="area">
+<canvas id="c"></canvas>
+<div id="ui">
+<div style="background:#0f172a;padding:10px;border-radius:10px;border:1px solid #38bdf8">Skor: <b id="sc">0</b></div>
+<div id="msg" style="font-size:1.2rem;font-weight:bold;color:#7dd3fc">Önce Asayı Kuşan (K)!</div>
+<div class="btns">
+<button id="wBtn" class="off">Asayı Kuşan (K)</button>
+<button id="mBtn" class="off">Mikrofon Kapalı (M)</button>
+</div>
+</div>
+<div id="start"><h2>Büyü Düellosu</h2><p style="margin:15px 0">K: Asa | M: Mikrofon</p><button id="sBtn">Arenaya Gir</button></div>
+<div id="over" class="hide"><h2>Oyun Bitti!</h2><p style="margin:15px 0">Skor: <b id="fsc">0</b></p><button id="rBtn">Tekrar Dene</button></div>
+</div>
+<script>
+const S=[
+{k:["expecto","patronum"],n:"Expecto Patronum",d:"Ruh Emicileri kovan mavi kalkan.",c:"#7dd3fc"},
+{k:["lumos"],n:"Lumos",d:"Asa ucunda parlak fener yakar.",c:"#ffffff"},
+{k:["nox"],n:"Nox",d:"Lumos ışığını söndürür.",c:"#64748b"},
+{k:["expelliarmus"],n:"Expelliarmus",d:"Silahsızlandırma büyüsü.",c:"#ef4444"},
+{k:["stupefy"],n:"Stupefy",d:"Rakibi sersemletip savurur.",c:"#dc2626"},
+{k:["protego"],n:"Protego",d:"Koruyucu mavi kalkan.",c:"#3b82f6"},
+{k:["incendio"],n:"Incendio",d:"Asadan ateş püskürtür.",c:"#f97316"},
+{k:["aguamenti"],n:"Aguamenti",d:"Asadan tazyikli su çıkarır.",c:"#06b6d4"},
+{k:["wingardium","leviosa"],n:"Wingardium Leviosa",d:"Nesneleri havaya kaldırır.",c:"#c084fc"},
+{k:["accio"],n:"Accio",d:"Nesneyi büyücüye çeker.",c:"#fbbf24"},
+{k:["alohomora"],n:"Alohomora",d:"Kilitli kapıları açar.",c:"#fde047"},
+{k:["reparo"],n:"Reparo",d:"Kırık eşyaları onarır.",c:"#34d399"},
+{k:["riddikulus"],n:"Riddikulus",d:"Böcürtleri komikleştirir.",c:"#f472b6"},
+{k:["sectumsempra"],n:"Sectumsempra",d:"Görünmez kılıç kesikleri atar.",c:"#991b1b"},
+{k:["avada","kedavra"],n:"Avada Kedavra",d:"Ölümcül yeşil lanet.",c:"#22c55e"}
+];
+const list=document.getElementById('list');
+S.forEach(s=>{
+const d=document.createElement('div');d.className='card';
+d.innerHTML='<b style="color:'+s.c+'">'+s.n+'</b><br><small>'+s.d+'</small>';
+d.onclick=()=>{if(run&&wand)cast(s)};list.appendChild(d);
+});
+const c=document.getElementById('c'),ctx=c.getContext('2d'),area=document.getElementById('area');
+let w,h;function rsz(){w=c.width=area.clientWidth;h=c.height=area.clientHeight}window.onresize=rsz;rsz();
+let run=false,wand=false,mic=false,sc=0,en=new Array(),pt=new Array(),ef=null,lum=false,mx=w/2,my=h/2;
+const wBtn=document.getElementById('wBtn'),mBtn=document.getElementById('mBtn'),msg=document.getElementById('msg');
+function tWand(){if(!run)return;wand=!wand;wBtn.textContent=wand?"Asa Kuşanıldı (K)":"Asayı Kuşan (K)";wBtn.className=wand?"":"off";if(!wand)lum=false;msg.textContent=wand?"Asa elinde! Büyüyü söyle!":"Asa bırakıldı."}
+wBtn.onclick=tWand;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+if(SR){rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang='en-US';
+rec.onstart=()=>{mic=true;mBtn.textContent="Mikrofon Açık (M)";mBtn.className="on-mic"};
+rec.onend=()=>{if(mic&&run)try{rec.start()}catch(e){}else{mic=false;mBtn.textContent="Mikrofon Kapalı (M)";mBtn.className="off"}};
+rec.onresult=(e)=>{if(!wand||!run)return;for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript.toLowerCase();for(const s of S)if(s.k.some(k=>t.includes(k))){cast(s);break}}};
+}
+function tMic(){if(!run||!rec)return;if(!mic){mic=true;try{rec.start()}catch(e){}}else{mic=false;try{rec.stop()}catch(e){}}}
+mBtn.onclick=tMic;
+window.onkeydown=(e)=>{if(e.key.toLowerCase()==='k')tWand();if(e.key.toLowerCase()==='m')tMic()};
+area.onmousemove=(e)=>{const r=area.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top};
+function cast(s){msg.textContent=s.n.toUpperCase()+"!";msg.style.color=s.c;if(s.n==="Lumos")lum=true;if(s.n==="Nox")lum=false;ef={c:s.c,r:20,x:mx,y:my,a:1,nox:s.n==="Nox"};for(let i=0;i<40;i++)pt.push({x:mx,y:my,vx:(Math.random()-0.5)*10,vy:(Math.random()-0.5)*10,c:s.c,a:1})}
+function start(){document.getElementById('start').classList.add('hide');document.getElementById('over').classList.add('hide');sc=0;document.getElementById('sc').textContent=0;en=new Array();pt=new Array();ef=null;lum=false;wand=false;mic=false;wBtn.className="off";wBtn.textContent="Asayı Kuşan (K)";mBtn.className="off";mBtn.textContent="Mikrofon Kapalı (M)";run=true}
+document.getElementById('sBtn').onclick=start;document.getElementById('rBtn').onclick=start;
+let tm=0;
+function loop(){
+requestAnimationFrame(loop);ctx.fillStyle=lum?'rgba(20,30,50,0.4)':'rgba(5,8,17,0.4)';ctx.fillRect(0,0,w,h);
+if(!run)return;
+if(++tm>90){tm=0;en.push({x:Math.random()<0.5?0:w,y:Math.random()*h,sp:1.2})}
+if(wand){ctx.fillStyle='#78350f';ctx.fillRect(mx,my,6,50);ctx.fillStyle=lum?'#fff':'#38bdf8';ctx.beginPath();ctx.arc(mx,my,lum?80:12,0,7);ctx.fill()}
+if(ef){ef.r+=18;if(ef.r>w*0.6)ef.a-=0.05;ctx.strokeStyle=ef.c;ctx.globalAlpha=Math.max(0,ef.a);ctx.lineWidth=6;ctx.beginPath();ctx.arc(ef.x,ef.y,ef.r,0,7);ctx.stroke();ctx.globalAlpha=1;if(ef.a<=0)ef=null}
+for(let i=en.length-1;i>=0;i--){const e=en[i],ang=Math.atan2(my-e.y,mx-e.x);e.x+=Math.cos(ang)*e.sp;e.y+=Math.sin(ang)*e.sp;
+if(ef&&!ef.nox&&Math.hypot(ef.x-e.x,ef.y-e.y)<ef.r+20){sc++;document.getElementById('sc').textContent=sc;en.splice(i,1);continue}
+if(Math.hypot(mx-e.x,my-e.y)<20){run=false;document.getElementById('fsc').textContent=sc;document.getElementById('over').classList.remove('hide');break}
+ctx.fillStyle='#000';ctx.beginPath();ctx.arc(e.x,e.y,20,0,7);ctx.fill();ctx.strokeStyle='#94a3b8';ctx.stroke()}
+for(let i=pt.length-1;i>=0;i--){const p=pt[i];p.x+=p.vx;p.y+=p.vy;p.a-=0.03;if(p.a<=0){pt.splice(i,1);continue}ctx.fillStyle=p.c;ctx.globalAlpha=p.a;ctx.fillRect(p.x,p.y,4,4);ctx.globalAlpha=1}
+}loop();
+</script></body></html>
